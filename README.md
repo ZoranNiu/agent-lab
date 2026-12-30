@@ -27,3 +27,4 @@ uvicorn app:app --reload
 - 2026-12-27 阶段1第1天：项目结构、日志/异常、httpx、FastAPI 第一个接口
 - 2026-12-28 阶段1第2天：异步 httpx、FastAPI 流式输出 SSE
 - 2026-12-29 阶段1第3天：大模型 API、结构化 JSON、真流式
+- 2026-12-30 阶段1第4天：工具调用，/chat 能查AQI/天气

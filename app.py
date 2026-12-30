@@ -8,6 +8,7 @@ import asyncio
 from fastapi.responses import StreamingResponse
 import time
 from src.llm import call_llm,API_KEY
+from src.tools import TOOLS, TOOL_FUNCS
 app = FastAPI()
 # API_KEY = os.getenv("DEMO_API_KEY", "未配置")
 
@@ -37,15 +38,46 @@ async def quote():
 
 @app.post("/chat")
 async def chat(req: ChatRequest):
+    messages = [
+                {"role": "system", "content": "你是一个简洁的助手, 需要实时数据时调用工具。"},
+                {"role": "user", "content": req.message},
+            ]
     async with httpx.AsyncClient(timeout=30) as client:
         data = await call_llm(
             client,
-            [
-                {"role": "system", "content": "你是一个简洁的助手。"},
-                {"role": "user", "content": req.message},
-            ],
+            messages,
+            tools=TOOLS
         )
-    return {"reply": data["choices"][0]["message"]["content"]}
+        msg = data["choices"][0]["message"]
+        print("模型第一次返回", msg)
+
+        tool_calls = msg.get("tool_calls")
+        if not tool_calls:
+            print("最终结果：", msg["content"])
+            return {"reply": msg["content"]}
+
+        messages.append(msg)
+        try:
+            for call in tool_calls:
+                name = call["function"]["name"]
+                args = json.loads(call["function"]["arguments"])
+
+                logger.info("执行工具 %s 参数 %s", name, args)
+                result = TOOL_FUNCS[name](**args)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result, ensure_ascii=False)
+                })
+        except (TypeError, ValueError) as e:
+            logger.error("调用工具失败: %s", e)
+            return {"error": "调用工具失败"}
+
+        data = await call_llm(client, messages, tools=TOOLS)
+        print("最终回答:", data["choices"][0]["message"]["content"])
+        return {"reply": data["choices"][0]["message"]["content"]}
+
+
 
 
 

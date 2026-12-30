@@ -17,7 +17,8 @@ async def call_llm(
         messages: list[dict],
         *,
         json_mode: bool = False,
-        max_tokens: int = 300
+        max_tokens: int = 300,
+        tools: list[dict] | None = None,
 ) -> dict:
     if not API_KEY:
         raise RuntimeError("缺少 DEEPSEEK_API_KEY，先检查 .env")
@@ -31,6 +32,8 @@ async def call_llm(
     if json_mode:
         # JSON 模式只保证输出像 JSON，字段对不对还要靠 Pydantic 校验兜底
         payload["response_format"] = {"type": "json_object"}
+    if tools:
+        payload["tools"] = tools
     headers = {"Authorization": f"Bearer {API_KEY}"}
     for attempt in range(3):
         start = time.perf_counter()
